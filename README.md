@@ -6,10 +6,8 @@ Zwei iPhones Rücken an Rücken. Frontphone zeigt die 3D-Sphere, Backphone sende
 
 | Gerät | URL |
 |-------|-----|
-| **Frontphone** | `https://[USERNAME].github.io/[REPO]/sphere-dual.html?role=front` |
-| **Backphone** | `https://[USERNAME].github.io/[REPO]/sphere-dual.html?role=back` |
-
-> `[USERNAME]` und `[REPO]` nach GitHub-Push eintragen.
+| **Frontphone** | `https://afischermvzstartwiesbaden.github.io/sphere-dual-touch/sphere-dual.html?role=front` |
+| **Backphone** | `https://afischermvzstartwiesbaden.github.io/sphere-dual-touch/sphere-dual.html?role=back` |
 
 ## Setup
 
