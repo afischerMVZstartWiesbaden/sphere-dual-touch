@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>ProjektSphere · Dual</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  body {
+    background: #000;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    font-family: 'SF Pro Display', -apple-system, sans-serif;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* ── FRONT ROLE ── */
+  #front-view {
+    display: none;
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+  }
+
+  #canvas-container {
+    width: 100%;
+    height: 100%;
+  }
+
+  #front-ui {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 48px 24px 36px;
+  }
+
+  #status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #ff3b30;
+    box-shadow: 0 0 8px #ff3b30;
+    transition: all 0.4s ease;
+    align-self: flex-end;
+  }
+  #status-dot.connected {
+    background: #30d158;
+    box-shadow: 0 0 12px #30d158;
+  }
+
+  #depth-indicator {
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 120px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  #depth-fill {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    background: linear-gradient(to top, #00d2ff, #a8edea);
+    border-radius: 2px;
+    transition: height 0.1s ease;
+    height: 50%;
+  }
+
+  #mode-label {
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.35);
+    font-weight: 300;
+  }
+
+  /* ── BACK ROLE ── */
+  #back-view {
+    display: none;
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+    background: #050505;
+  }
+
+  #back-touch-area {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    top: 0; left: 0;
+  }
+
+  /* Ripple visualizer for back touches */
+  .ripple {
+    position: absolute;
+    border-radius: 50%;
+    border: 1.5px solid rgba(0, 210, 255, 0.6);
+    pointer-events: none;
+    animation: rippleOut 0.6s ease-out forwards;
+  }
+  @keyframes rippleOut {
+    0%   { width: 0; height: 0; opacity: 0.8; transform: translate(-50%, -50%) scale(1); }
+    100% { width: 80px; height: 80px; opacity: 0; transform: translate(-50%, -50%) scale(1); }
+  }
+
+  #back-ui {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 52px 24px 44px;
+    pointer-events: none;
+  }
+
+  #back-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: rgba(255,255,255,0.4);
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-weight: 300;
+  }
+
+  #back-status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #ff3b30;
+    transition: all 0.4s;
+  }
+  #back-status-dot.connected { background: #30d158; box-shadow: 0 0 8px #30d158; }
+
+  #gesture-hint {
+    text-align: center;
+  }
+
+  #gesture-hint .hint-line {
+    font-size: 13px;
+    color: rgba(255,255,255,0.2);
+    letter-spacing: 1px;
+    line-height: 2.2;
+    font-weight: 300;
+  }
+  #gesture-hint .hint-line span {
+    color: rgba(0,210,255,0.5);
+    font-weight: 400;
+  }
+
+  /* Gesture feedback arc */
+  #gesture-arc {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 200px;
+    height: 200px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  #gesture-arc.active { opacity: 1; }
+  #gesture-arc svg { width: 100%; height: 100%; }
+
+  /* ── SETUP SCREEN ── */
+  #setup-view {
+    display: flex;
+    width: 100vw;
+    height: 100vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 32px;
+    padding: 40px;
+    background: #000;
+  }
+
+  #setup-view h1 {
+    font-size: 28px;
+    font-weight: 200;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.9);
+  }
+
+  #setup-view p {
+    font-size: 14px;
+    color: rgba(255,255,255,0.35);
+    text-align: center;
+    line-height: 1.8;
+    letter-spacing: 0.5px;
+    max-width: 280px;
+  }
+
+  .role-btn {
+    width: 100%;
+    max-width: 280px;
+    padding: 18px;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 12px;
+    background: rgba(255,255,255,0.04);
+    color: white;
+    font-size: 15px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-weight: 300;
+    cursor: pointer;
+    transition: all 0.2s;
+    -webkit-tap-highlight-color: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .role-btn:active {
+    background: rgba(255,255,255,0.1);
+    transform: scale(0.98);
+  }
+  .role-btn small {
+    font-size: 11px;
+    color: rgba(255,255,255,0.3);
+    letter-spacing: 1px;
+    text-transform: none;
+  }
+  .role-btn.front-btn { border-color: rgba(0,210,255,0.3); }
+  .role-btn.back-btn  { border-color: rgba(168,237,234,0.2); }
+
+  .divider {
+    color: rgba(255,255,255,0.15);
+    font-size: 12px;
+    letter-spacing: 3px;
+  }
+
+  /* ── FIREBASE CONFIG MODAL ── */
+  #config-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.95);
+    z-index: 100;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    gap: 20px;
+  }
+  #config-modal.visible { display: flex; }
+
+  #config-modal h2 {
+    font-size: 16px;
+    font-weight: 300;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.7);
+  }
+
+  #config-modal p {
+    font-size: 13px;
+    color: rgba(255,255,255,0.35);
+    text-align: center;
+    line-height: 1.8;
+    max-width: 300px;
+  }
+
+  .config-input {
+    width: 100%;
+    max-width: 320px;
+    padding: 14px 16px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 10px;
+    color: rgba(255,255,255,0.8);
+    font-size: 13px;
+    font-family: 'SF Mono', monospace;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .config-input:focus { border-color: rgba(0,210,255,0.4); }
+  .config-input::placeholder { color: rgba(255,255,255,0.2); }
+
+  .config-btn {
+    padding: 16px 48px;
+    background: rgba(0,210,255,0.1);
+    border: 1px solid rgba(0,210,255,0.3);
+    border-radius: 10px;
+    color: rgba(0,210,255,0.8);
+    font-size: 14px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-weight: 300;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: all 0.2s;
+  }
+  .config-btn:active { background: rgba(0,210,255,0.2); transform: scale(0.97); }
+
+  /* ── GYRO PERMISSION ── */
+  #gyro-btn {
+    display: none;
+    position: fixed;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 12px 28px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 20px;
+    color: rgba(255,255,255,0.5);
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    z-index: 50;
+    -webkit-tap-highlight-color: transparent;
+  }
+</style>
+</head>
+<body>
+
+<!-- ── SETUP ── -->
+<div id="setup-view">
+  <h1>ProjektSphere</h1>
+  <p>Lege beide iPhones Rücken an Rücken.<br>Wähle die Rolle dieses Geräts.</p>
+  <button class="role-btn front-btn" onclick="initRole('front')">
+    Frontphone
+    <small>Zeigt die Sphere · Daumen-Gesten</small>
+  </button>
+  <div class="divider">· · ·</div>
+  <button class="role-btn back-btn" onclick="initRole('back')">
+    Backphone
+    <small>iPhone 7 · Touch &amp; Gyro</small>
+  </button>
+</div>
+
+<!-- ── FRONT VIEW ── -->
+<div id="front-view">
+  <div id="canvas-container"></div>
+  <div id="front-ui">
+    <div id="status-dot"></div>
+    <div id="mode-label">ORBIT</div>
+  </div>
+  <div id="depth-indicator">
+    <div id="depth-fill"></div>
+  </div>
+</div>
+
+<!-- ── BACK VIEW ── -->
+<div id="back-view">
+  <div id="back-touch-area"></div>
+  <div id="gesture-arc" id="gesture-arc">
+    <svg viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="80" fill="none" stroke="rgba(0,210,255,0.15)" stroke-width="1"/>
+      <circle id="arc-inner" cx="100" cy="100" r="40" fill="none" stroke="rgba(0,210,255,0.3)" stroke-width="1" stroke-dasharray="251" stroke-dashoffset="251">
+        <animate attributeName="stroke-dashoffset" from="251" to="0" dur="1s" begin="indefinite" id="arc-anim"/>
+      </circle>
+    </svg>
+  </div>
+  <div id="back-ui">
+    <div id="back-status">
+      <div id="back-status-dot"></div>
+      Backphone
+    </div>
+    <div id="gesture-hint">
+      <div class="hint-line"><span>2 Finger auseinander</span> → Eintauchen</div>
+      <div class="hint-line"><span>2 Finger zusammen</span> → Backdrop</div>
+      <div class="hint-line"><span>Neigen</span> → Richtung</div>
+    </div>
+  </div>
+  <button id="gyro-btn" onclick="requestGyro()">Gyro aktivieren</button>
+</div>
+
+<!-- ── FIREBASE CONFIG ── -->
+<div id="config-modal">
+  <h2>Firebase Setup</h2>
+  <p>Füge deine Firebase Realtime Database URL ein. Format: <br><code style="color:rgba(0,210,255,0.5);font-size:11px">https://xxx.firebaseio.com</code></p>
+  <input class="config-input" id="fb-url" placeholder="https://dein-projekt.firebaseio.com" type="url">
+  <p style="font-size:11px;color:rgba(255,255,255,0.2)">Kein Passwort nötig. Nur Read/Write Rules auf true setzen.</p>
+  <button class="config-btn" onclick="saveConfig()">Verbinden</button>
+</div>
+
+<!-- ── THREE.JS ── -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+// ════════════════════════════════════
+// CONFIG & STATE
+// ════════════════════════════════════
+
+const STORAGE_KEY = 'sphere_fb_url';
+const SESSION_KEY = 'sphere_session_001'; // shared session id
+
+let role = null;
+let fbUrl = localStorage.getItem(STORAGE_KEY) || 'https://akademische-bierprobe-2027-default-rtdb.europe-west1.firebasedatabase.app';
+let scene, camera, renderer, sphere, sphereGroup;
+let particles = [];
+let bgMode = 0; // 0=space, 1=circuit, 2=beige
+const bgColors = [0x000005, 0x000a05, 0xf5f0e8];
+const bgNames = ['WELTRAUM', 'CIRCUIT', 'BEIGE'];
+
+// Camera depth: 0 = surface, 1 = outside
+let cameraDepth = 0.5;
+let targetDepth = 0.5;
+let cameraDistance = 5;
+
+// Rotation from gyro
+let gyroRot = { x: 0, y: 0 };
+let targetRot = { x: 0, y: 0 };
+
+// Front touch zoom
+let frontScale = 1.0;
+let targetScale = 1.0;
+
+// Firebase polling interval
+let fbPollInterval = null;
+let lastBackTouch = 0;
+let lastGyro = { beta: 0, gamma: 0 };
+
+// ════════════════════════════════════
+// ROLE INIT
+// ════════════════════════════════════
+
+function initRole(r) {
+  role = r;
+  document.getElementById('setup-view').style.display = 'none';
+
+  if (!fbUrl) {
+    document.getElementById('config-modal').classList.add('visible');
+    return;
+  }
+
+  startRole();
+}
+
+function saveConfig() {
+  const input = document.getElementById('fb-url').value.trim().replace(/\/$/, '');
+  if (!input.startsWith('https://')) {
+    document.getElementById('fb-url').style.borderColor = 'rgba(255,59,48,0.6)';
+    return;
+  }
+  fbUrl = input;
+  localStorage.setItem(STORAGE_KEY, fbUrl);
+  document.getElementById('config-modal').classList.remove('visible');
+  startRole();
+}
+
+function startRole() {
+  if (role === 'front') startFront();
+  if (role === 'back')  startBack();
+}
+
+// ════════════════════════════════════
+// FIREBASE HELPERS (REST API - no SDK needed)
+// ════════════════════════════════════
+
+async function fbSet(path, data) {
+  try {
+    await fetch(`${fbUrl}/${SESSION_KEY}/${path}.json`, {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    });
+  } catch(e) {}
+}
+
+async function fbGet(path) {
+  try {
+    const r = await fetch(`${fbUrl}/${SESSION_KEY}/${path}.json`);
+    return await r.json();
+  } catch(e) { return null; }
+}
+
+// ════════════════════════════════════
+// FRONT PHONE
+// ════════════════════════════════════
+
+function startFront() {
+  document.getElementById('front-view').style.display = 'block';
+  initThree();
+  setupFrontTouch();
+  pollBackphone();
+  animate();
+
+  // Status connected after first poll
+  setTimeout(() => {
+    document.getElementById('status-dot').classList.add('connected');
+  }, 1500);
+}
+
+function initThree() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(bgColors[bgMode]);
+
+  camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.z = 5;
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+  // Sphere group (holds sphere + orbiting nodes)
+  sphereGroup = new THREE.Group();
+  scene.add(sphereGroup);
+
+  // Core sphere – wireframe + solid layered
+  const geo = new THREE.IcosahedronGeometry(1.8, 4);
+  
+  // Inner solid
+  const matSolid = new THREE.MeshPhongMaterial({
+    color: 0x001122,
+    transparent: true,
+    opacity: 0.7,
+    shininess: 80,
+  });
+  sphere = new THREE.Mesh(geo, matSolid);
+  sphereGroup.add(sphere);
+
+  // Outer wireframe
+  const wireGeo = new THREE.IcosahedronGeometry(1.82, 3);
+  const wireMat = new THREE.MeshBasicMaterial({
+    color: 0x00d2ff,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.15,
+  });
+  const wireMesh = new THREE.Mesh(wireGeo, wireMat);
+  sphereGroup.add(wireMesh);
+
+  // 5 Project nodes orbiting
+  const projects = [
+    { name: 'STUNDENDOKU', color: 0x00d2ff, r: 2.6, phi: Math.PI/4,      theta: 0 },
+    { name: 'RECHNUNGEN',  color: 0x30d158, r: 2.7, phi: Math.PI/4*3,    theta: Math.PI/3 },
+    { name: 'DIAGNOSTIK',  color: 0xff9f0a, r: 2.5, phi: Math.PI/2,      theta: Math.PI*0.7 },
+    { name: 'IT/NETZWERK', color: 0xbf5af2, r: 2.6, phi: Math.PI/4,      theta: Math.PI*1.2 },
+    { name: 'PROTOKOLLE',  color: 0xff375f, r: 2.7, phi: Math.PI/4*2,    theta: Math.PI*1.7 },
+  ];
+
+  projects.forEach((p, i) => {
+    const nodeGeo = new THREE.SphereGeometry(0.1, 8, 8);
+    const nodeMat = new THREE.MeshBasicMaterial({ color: p.color });
+    const node = new THREE.Mesh(nodeGeo, nodeMat);
+    
+    // Glow ring
+    const ringGeo = new THREE.RingGeometry(0.14, 0.18, 16);
+    const ringMat = new THREE.MeshBasicMaterial({ 
+      color: p.color, 
+      transparent: true, 
+      opacity: 0.5,
+      side: THREE.DoubleSide 
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    node.add(ring);
+
+    // Position on sphere surface
+    const x = p.r * Math.sin(p.phi) * Math.cos(p.theta);
+    const y = p.r * Math.sin(p.phi) * Math.sin(p.theta);
+    const z = p.r * Math.cos(p.phi);
+    node.position.set(x, y, z);
+    node.userData = { ...p, basePos: { x, y, z }, index: i };
+    
+    sphereGroup.add(node);
+    particles.push(node);
+  });
+
+  // Ambient particle field
+  const pGeo = new THREE.BufferGeometry();
+  const pCount = 200;
+  const pPos = new Float32Array(pCount * 3);
+  for (let i = 0; i < pCount; i++) {
+    const r = 3.5 + Math.random() * 4;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    pPos[i*3]   = r * Math.sin(phi) * Math.cos(theta);
+    pPos[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+    pPos[i*3+2] = r * Math.cos(phi);
+  }
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  const pMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.025, transparent: true, opacity: 0.4 });
+  scene.add(new THREE.Points(pGeo, pMat));
+
+  // Lights
+  const ambient = new THREE.AmbientLight(0x112233, 0.8);
+  scene.add(ambient);
+  const point1 = new THREE.PointLight(0x00d2ff, 1.2, 20);
+  point1.position.set(4, 4, 4);
+  scene.add(point1);
+  const point2 = new THREE.PointLight(0x4488ff, 0.6, 15);
+  point2.position.set(-4, -2, -3);
+  scene.add(point2);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+
+// Front pinch-to-zoom
+function setupFrontTouch() {
+  const el = renderer.domElement;
+  let lastDist = 0;
+  let touching = false;
+
+  el.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      lastDist = Math.sqrt(dx*dx + dy*dy);
+      touching = true;
+    }
+  }, { passive: false });
+
+  el.addEventListener('touchmove', e => {
+    e.preventDefault();
+    if (e.touches.length === 2 && touching) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      const delta = (dist - lastDist) / 200;
+      targetScale = Math.max(0.3, Math.min(3.0, targetScale + delta));
+      lastDist = dist;
+
+      fbSet('front_touch', { type: 'pinch', scale: targetScale, ts: Date.now() });
+    }
+  }, { passive: false });
+
+  el.addEventListener('touchend', e => {
+    touching = false;
+  }, { passive: false });
+}
+
+// Poll Firebase for back-phone data
+function pollBackphone() {
+  const poll = async () => {
+    const [backData, gyroData] = await Promise.all([
+      fbGet('back_touch'),
+      fbGet('gyro')
+    ]);
+
+    if (backData && backData.ts > lastBackTouch) {
+      lastBackTouch = backData.ts;
+      console.log('[FB latency]', Date.now() - backData.ts, 'ms');
+      if (backData.type === 'spread') {
+        targetDepth = Math.max(0, Math.min(1, targetDepth + backData.delta * 0.8));
+      } else if (backData.type === 'pinch') {
+        targetDepth = Math.max(0, Math.min(1, targetDepth - backData.delta * 0.8));
+      }
+      // Update depth indicator
+      document.getElementById('depth-fill').style.height = (targetDepth * 100) + '%';
+    }
+
+    if (gyroData) {
+      // Mirror the beta/gamma since phone is flipped
+      targetRot.x = (gyroData.beta  || 0) * 0.008;
+      targetRot.y = (gyroData.gamma || 0) * 0.008;
+    }
+  };
+
+  fbPollInterval = setInterval(poll, 80); // ~12fps sync
+}
+
+let clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  // Smooth lerp
+  frontScale  += (targetScale - frontScale) * 0.08;
+  cameraDepth += (targetDepth - cameraDepth) * 0.06;
+  gyroRot.x   += (targetRot.x - gyroRot.x)  * 0.04;
+  gyroRot.y   += (targetRot.y - gyroRot.y)  * 0.04;
+
+  // Camera position based on depth (0=outside, 1=inside)
+  const z = 5 - cameraDepth * 7; // 5 (outside) to -2 (inside sphere)
+  camera.position.z += (z - camera.position.z) * 0.05;
+
+  // Sphere scale from front pinch
+  sphereGroup.scale.setScalar(frontScale);
+
+  // Gyro rotation (from backphone)
+  sphereGroup.rotation.x = gyroRot.x;
+  sphereGroup.rotation.y += 0.003 + gyroRot.y * 0.05; // auto-rotate + gyro
+
+  // Pulse nodes
+  particles.forEach((node, i) => {
+    const pulse = 1 + 0.06 * Math.sin(t * 1.2 + i * 1.3);
+    node.scale.setScalar(pulse);
+    // Orbit slowly
+    const bp = node.userData.basePos;
+    const angle = t * 0.08 + node.userData.index * (Math.PI * 2 / 5);
+    node.position.x = bp.x * Math.cos(angle * 0.1) - bp.z * Math.sin(angle * 0.1);
+    node.position.z = bp.x * Math.sin(angle * 0.1) + bp.z * Math.cos(angle * 0.1);
+  });
+
+  renderer.render(scene, camera);
+}
+
+// ════════════════════════════════════
+// BACK PHONE
+// ════════════════════════════════════
+
+function startBack() {
+  document.getElementById('back-view').style.display = 'block';
+
+  // iOS requires user gesture for DeviceOrientation
+  if (typeof DeviceOrientationEvent !== 'undefined' &&
+      typeof DeviceOrientationEvent.requestPermission === 'function') {
+    document.getElementById('gyro-btn').style.display = 'block';
+  } else {
+    enableGyro();
+  }
+
+  setupBackTouch();
+
+  // Mark connected after short delay
+  setTimeout(() => {
+    document.getElementById('back-status-dot').classList.add('connected');
+  }, 800);
+}
+
+function requestGyro() {
+  DeviceOrientationEvent.requestPermission().then(state => {
+    if (state === 'granted') {
+      enableGyro();
+      document.getElementById('gyro-btn').style.display = 'none';
+    }
+  }).catch(console.error);
+}
+
+function enableGyro() {
+  let lastSend = 0;
+  window.addEventListener('deviceorientation', e => {
+    const now = Date.now();
+    if (now - lastSend < 50) return; // 20fps max
+    lastSend = now;
+
+    // Since phone is flipped (back faces user of front phone),
+    // we negate gamma so left/right feel natural
+    fbSet('gyro', {
+      beta:  e.beta  || 0,
+      gamma: -(e.gamma || 0),
+      ts: now
+    });
+  });
+}
+
+function setupBackTouch() {
+  const area = document.getElementById('back-touch-area');
+  let touchStart = {};
+  let lastSpread = 0;
+
+  area.addEventListener('touchstart', e => {
+    e.preventDefault();
+    Array.from(e.changedTouches).forEach(t => {
+      touchStart[t.identifier] = { x: t.clientX, y: t.clientY };
+    });
+
+    if (e.touches.length >= 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      lastSpread = Math.sqrt(dx*dx + dy*dy);
+    }
+    spawnRipple(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+  }, { passive: false });
+
+  area.addEventListener('touchmove', e => {
+    e.preventDefault();
+    if (e.touches.length < 2) return;
+
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const spread = Math.sqrt(dx*dx + dy*dy);
+    const delta = (spread - lastSpread) / window.innerHeight;
+    lastSpread = spread;
+
+    if (Math.abs(delta) > 0.001) {
+      const type = delta > 0 ? 'spread' : 'pinch';
+      fbSet('back_touch', { type, delta: Math.abs(delta), ts: Date.now() });
+
+      // Visual feedback
+      const arc = document.getElementById('gesture-arc');
+      arc.classList.add('active');
+      clearTimeout(arc._timer);
+      arc._timer = setTimeout(() => arc.classList.remove('active'), 400);
+    }
+  }, { passive: false });
+
+  area.addEventListener('touchend', e => {
+    Array.from(e.changedTouches).forEach(t => {
+      delete touchStart[t.identifier];
+    });
+  });
+}
+
+function spawnRipple(x, y) {
+  const el = document.createElement('div');
+  el.className = 'ripple';
+  el.style.left = x + 'px';
+  el.style.top  = y + 'px';
+  document.getElementById('back-view').appendChild(el);
+  setTimeout(() => el.remove(), 650);
+}
+
+// ════════════════════════════════════
+// PREVENT SCROLL / ZOOM ON iOS
+// ════════════════════════════════════
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('touchmove', e => {
+  e.preventDefault();
+}, { passive: false });
+</script>
+</body>
+</html>
